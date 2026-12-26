@@ -84,9 +84,9 @@ claude mcp add -e "SIRO_OUTPUT_DIR=C:\영상" -s user siro-video-fetch node "C:\
 | 「천재 여우」 | 13편 |
 | 「삐빅」 고장 모드 | 1편 |
 
-<a href="https://www.youtube.com/watch?v=rK7H-STsXd0&t=559s"><img src="https://img.youtube.com/vi/rK7H-STsXd0/maxresdefault.jpg" width="480" alt="시로 9월 19일 생방송 다시보기 썸네일"></a>
+<a href="https://www.youtube.com/watch?v=YkYf9b31i2Q&t=5200s"><img src="https://img.youtube.com/vi/YkYf9b31i2Q/maxresdefault.jpg" width="480" alt="시로 9월 23일 생방송 다시보기 썸네일"></a>
 
-▶ [「천재 여우」와 「~거든」이 한꺼번에 나오는 대목부터 보기: 시로의 연구일지, 9월 19일 생방송](https://www.youtube.com/watch?v=rK7H-STsXd0&t=559s)
+▶ [「삐빅」 하는 대목부터 보기: 시로의 연구일지, 9월 23일 생방송](https://www.youtube.com/watch?v=YkYf9b31i2Q&t=5200s)
 
 9월 28일 저녁 6시 56분에는 영상 16개를 한꺼번에 걸어 뒀습니다. 다음 날 새벽 2시 39분에 15개가 끝나 있었고, 하나는 자를 자리가 화면 크기와 안 맞아 실패했습니다. 실패한 영상은 표시만 하고 다음으로 넘어갑니다.
 
