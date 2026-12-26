@@ -1,0 +1,160 @@
+{
+  "manifest_version": "0.2",
+  "name": "siro-video-fetch",
+  "display_name": "시로 영상 도구",
+  "version": "1.8.1",
+  "description": "Claude에게 영상을 보고 듣게 해 주는 도구. 유튜브 영상과 치지직 공개 다시보기를 받고, 장면을 사진으로 뽑고, 말을 받아쓰고, 화면 글자를 읽습니다.",
+  "long_description": "Claude는 영상 파일을 그대로 보지 못합니다. 이 도구가 내 컴퓨터에서 영상을 사진과 글로 바꿔 건네줍니다.\n\n- 하는 일: 영상 받기(yt-dlp), 장면 뽑기와 필요한 자리만 자르기(ffmpeg), 받아쓰기(whisper.cpp), 화면 글자 읽기(RapidOCR, Windows 내장 OCR), 여러 편을 이어서 돌리는 무인 배치\n- 하지 않는 일: 정해진 프로그램만 셸을 거치지 않고 부릅니다. 결과 파일은 저장 폴더와 도구 폴더에만 씁니다(yt-dlp가 사용자 폴더에 작은 캐시를 남길 수 있습니다). 받은 영상을 알아서 지우지 않습니다.\n- 필요한 것: Windows 10 1803 이상, yt-dlp와 ffmpeg(winget install yt-dlp.yt-dlp), Microsoft Visual C++ 재배포 패키지(x64). 받아쓰기는 setup_whisper, 화면 글자 읽기는 setup_ocr로 처음 한 번 설치합니다.",
+  "author": {
+    "name": "meowtti"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "SIRO_OUTPUT_DIR": "${user_config.output_dir}",
+        "SIRO_YTDLP": "${user_config.ytdlp_path}",
+        "SIRO_FFMPEG_DIR": "${user_config.ffmpeg_dir}",
+        "SIRO_TOOLS_DIR": "${user_config.tools_dir}",
+        "SIRO_OCR_DIR": "${user_config.ocr_dir}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "check_tools",
+      "description": "yt-dlp·ffmpeg 버전, 저장 폴더, GPU, ffmpeg cuda·인코더, NVENC 시험 인코딩·GPU 프레임 유지 디코딩 시험, Windows OCR 언어, RapidOCR 환경, 배치 폴더·디스크 여유·절전 막기, whisper 설치 상태 확인"
+    },
+    {
+      "name": "start_download",
+      "description": "유튜브 영상 ID 또는 치지직 공개 다시보기 주소 하나를 저장 폴더로 내려받기 시작 (구간·화질·오디오 선택)"
+    },
+    {
+      "name": "extract_frames",
+      "description": "저장 폴더 안 영상에서 프레임 JPG 뽑기 (구간·fps·crop·흑백/반전·축소·타일, GPU 디코딩, 시각표 index.json)"
+    },
+    {
+      "name": "make_clip",
+      "description": "큰 영상에서 영역만 잘라 fps를 낮춘 작은 mp4 클립 만들기 (clips 폴더, 원본 시각 대응 .clip.json)"
+    },
+    {
+      "name": "make_clips",
+      "description": "영상을 한 번만 풀어 여러 클립(영역·fps·축소 최대 8개, preset broadcast_example·archive_overview)을 동시에 만들기 (GPU 디코딩·NVENC 인코딩, 안 되면 자동으로 CPU·libx264, 묶음 요약 .clips.json)"
+    },
+    {
+      "name": "ocr_images",
+      "description": "(비교용, Windows 전용) 폴더 안 사진 글자를 Windows 내장 OCR로 읽기 (ocr_<언어>.json)"
+    },
+    {
+      "name": "setup_whisper",
+      "description": "whisper.cpp 공식 릴리스(GPU면 CUDA판)와 모델을 도구 폴더에 한 번 설치"
+    },
+    {
+      "name": "transcribe",
+      "description": "저장 폴더 안 오디오/영상을 whisper로 받아쓰기 (JSON·SRT를 파일 옆에 저장)"
+    },
+    {
+      "name": "setup_ocr",
+      "description": "RapidOCR용 확장 전용 Python 환경(uv + Python 3.12 + rapidocr + onnxruntime-directml + 한국어 모델)을 OCR 도구 폴더에 한 번 설치, cuda=true면 CUDA판(onnxruntime-gpu + CUDA·cuDNN) 환경도 따로 설치. 워밍업에서 고성능 GPU·내장 GPU·CPU(·CUDA) 속도를 잼"
+    },
+    {
+      "name": "ocr_clip",
+      "description": "make_clip 클립을 RapidOCR로 읽기 (채팅: 바뀐 프레임만 / 자막박스: 쪽 끝만 / 전부), 원본 시각·좌표·점수가 붙은 JSON. 장치 cuda·dml·dml_low(내장 GPU)·cpu, 엔진 여러 개 겹쳐 돌리기"
+    },
+    {
+      "name": "ocr_folder",
+      "description": "사진 폴더를 RapidOCR로 읽기 (ocr_rapid.json, ocr_images와 같은 모양 + 점수)"
+    },
+    {
+      "name": "process_video",
+      "description": "유튜브 영상 ID · 치지직 다시보기 주소 여러 개를 받기→whisper→make_clips→ocr_clip까지 무인으로 차례로 돌리기 (이어하기·실패 영상 건너뛰기·디스크 확인·Windows 절전 막기, OCR은 주력·도우미 두 줄이 대기열을 나눠 가져감, ocr_workers로 주력 줄 엔진 수 1~4 지정, 온도 기록, batch 폴더에 상태·요약)"
+    },
+    {
+      "name": "bench_ocr",
+      "description": "실제 클립으로 OCR 속도를 재고 배치 OCR 줄 설정을 저장: 주력 후보(CUDA·DirectML 고성능)는 엔진 1~4개, 죽는 수에서 멈춤, 가장 빠른 수를 저장. 내장 GPU 도우미는 엔진 1개로 가장 빠른 주력과 같이 돌려 봄"
+    },
+    {
+      "name": "job_status",
+      "description": "작업(다운로드·프레임·클립·여러 클립·OCR·RapidOCR·받아쓰기·설치·배치) 진행 상태·결과 확인 (job_id 없으면 도는 것 + 최근 끝난 5개만, 배치는 영상별 한 줄)"
+    },
+    {
+      "name": "cancel_job",
+      "description": "진행 중인 작업 멈추기 (배치면 지금 단계의 프로세스까지 끄고 남은 영상은 시작하지 않음)"
+    },
+    {
+      "name": "list_downloads",
+      "description": "저장 폴더 파일·프레임 폴더(OCR 결과)·클립(RapidOCR 결과)·클립 묶음(.clips.json)·배치 상태·받아쓰기 결과 목록"
+    },
+    {
+      "name": "show_images",
+      "description": "뽑은 장면 사진을 대화에 그림으로 보여 주기"
+    },
+    {
+      "name": "read_result",
+      "description": "받아쓴 글과 화면에서 읽은 글자를 시각과 함께 대화로 돌려주기"
+    }
+  ],
+  "user_config": {
+    "output_dir": {
+      "type": "directory",
+      "title": "저장 폴더",
+      "description": "받은 영상이 저장될 폴더. 비워 두면 C:\\Users\\<내 이름>\\Videos\\siro-video-fetch 를 씁니다. 장면은 이 안의 frames 폴더, 클립은 clips 폴더, 받아쓰기 결과는 원본 파일 옆에 생깁니다.",
+      "required": false
+    },
+    "ytdlp_path": {
+      "type": "string",
+      "title": "yt-dlp 경로",
+      "description": "보통은 그대로 두면 됩니다. check_tools에서 '찾지 못함'이 나오면 yt-dlp.exe 전체 경로를 넣으세요 (명령 프롬프트에서 where yt-dlp 로 확인).",
+      "default": "yt-dlp",
+      "required": false
+    },
+    "ffmpeg_dir": {
+      "type": "directory",
+      "title": "ffmpeg 폴더 (선택)",
+      "description": "ffmpeg.exe가 PATH에 없을 때만, ffmpeg.exe가 들어 있는 폴더를 넣으세요.",
+      "required": false
+    },
+    "tools_dir": {
+      "type": "directory",
+      "title": "whisper 도구 폴더 (선택)",
+      "description": "비워 두면 %LOCALAPPDATA%\\siro-video-fetch\\whisper 에 설치합니다. 다른 드라이브에 두고 싶을 때만 고르세요 (약 3GB 필요). 고른 폴더 아래 siro-video-fetch 폴더를 따로 만들어 씁니다.",
+      "required": false
+    },
+    "ocr_dir": {
+      "type": "directory",
+      "title": "OCR 도구 폴더 (선택)",
+      "description": "비워 두면 %LOCALAPPDATA%\\siro-video-fetch\\ocr 에 화면 글자 읽기용 Python 환경을 설치합니다(약 500MB). 다른 드라이브에 두고 싶을 때만 고르세요. 고른 폴더 아래 siro-video-fetch 폴더를 따로 만들어 씁니다.",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=18.15.0"
+    }
+  },
+  "keywords": [
+    "yt-dlp",
+    "youtube",
+    "download",
+    "ffmpeg",
+    "frames",
+    "clip",
+    "cuda",
+    "ocr",
+    "whisper",
+    "transcribe",
+    "rapidocr",
+    "batch",
+    "keepawake",
+    "nvenc"
+  ],
+  "license": "MIT"
+}
