@@ -84,6 +84,10 @@ claude mcp add -e "SIRO_OUTPUT_DIR=C:\영상" -s user siro-video-fetch node "C:\
 | 「천재 여우」 | 13편 |
 | 「삐빅」 고장 모드 | 1편 |
 
+<a href="https://www.youtube.com/watch?v=rK7H-STsXd0&t=559s"><img src="https://img.youtube.com/vi/rK7H-STsXd0/maxresdefault.jpg" width="480" alt="시로 9월 19일 생방송 다시보기 썸네일"></a>
+
+▶ [「천재 여우」와 「~거든」이 한꺼번에 나오는 대목부터 보기: 시로의 연구일지, 9월 19일 생방송](https://www.youtube.com/watch?v=rK7H-STsXd0&t=559s)
+
 9월 28일 저녁 6시 56분에는 영상 16개를 한꺼번에 걸어 뒀습니다. 다음 날 새벽 2시 39분에 15개가 끝나 있었고, 하나는 자를 자리가 화면 크기와 안 맞아 실패했습니다. 실패한 영상은 표시만 하고 다음으로 넘어갑니다.
 
 ### 방송 단골 장면으로 장난감 만들기
@@ -102,9 +106,17 @@ claude mcp add -e "SIRO_OUTPUT_DIR=C:\영상" -s user siro-video-fetch node "C:\
 
 일어나야 할 이유를 이렇게까지 대는 영상이었습니다. 만든 이야기는 [여기](https://meowtti.github.io/posts/akjil-cat/)에 있습니다.
 
+<a href="https://meowtti.github.io/akjil-cat/"><img src="https://meowtti.github.io/thumbs/akjil-cat.jpg" width="480" alt="악질 고양이 발사대 놀이 화면"></a>
+
+▶ [놀러 가기: 악질 고양이 발사대](https://meowtti.github.io/akjil-cat/)
+
 ### 한 말이 쌓여서 땅이 되면
 
 치지직 스트리머 일단어의 방송 클립 237개를 받아쓰고, 어떤 말을 몇 번 했는지 셌습니다. 그리고 많이 한 말일수록 두꺼운 지층이 되는 땅을 만들어 드릴로 파 내려가게 했습니다. 본인 허락을 받고 올린 [말의 지층](https://meowtti.github.io/mal-ui-jicheung/)입니다.
+
+<a href="https://meowtti.github.io/mal-ui-jicheung/"><img src="https://meowtti.github.io/thumbs/mal-ui-jicheung.jpg" width="480" alt="말의 지층 놀이 화면"></a>
+
+▶ [놀러 가기: 말의 지층](https://meowtti.github.io/mal-ui-jicheung/)
 
 처음엔 제대로 망했습니다. 소리를 한 줄로 이어 붙여 한 번에 받아썼더니, 결과 6,783줄 가운데 4,326줄이 「공동체에 지적했습니다.」였습니다. 받아쓰기 프로그램은 가끔 앞에서 적은 글에 끌려가 같은 문장만 끝없이 적습니다. 앞 글을 보지 말고 말이 아닌 소리는 무시하게 해서 다시 돌리니 3,150줄로 줄었고, 그 문장은 한 번도 안 나왔습니다.
 
