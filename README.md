@@ -128,6 +128,10 @@ claude mcp add -e "SIRO_OUTPUT_DIR=C:\영상" -s user siro-video-fetch node "C:\
 
 동요 「아기염소」로 [종이 인형극 같은 팬 뮤직비디오](https://www.youtube.com/watch?v=LbvcxMsX06w)를 만들 때 일입니다. 주인공의 꼬리가 고양이 꼬리처럼 말려 있었습니다. 원작과 맞는지 보려고 그 캐릭터가 나오는 영상을 받아서 꼬리가 나오는 3초 남짓을 1초에 4장씩 뽑았습니다. 22.5초, 23.2초, 24초에 꼬리가 보였고, 말린 꼬리가 아니라 가늘고 곧은 꼬리였습니다. 그림을 고쳤습니다. 우산을 쓰고 앉은 장면에서 고친 꼬리가 잘 보입니다.
 
+<a href="https://www.youtube.com/watch?v=LbvcxMsX06w"><img src="https://img.youtube.com/vi/LbvcxMsX06w/maxresdefault.jpg" width="480" alt="아기염소 뮤직비디오 썸네일"></a>
+
+▶ [유튜브에서 보기: 아기염소 니시노플라워 AI cover (야옹띠)](https://www.youtube.com/watch?v=LbvcxMsX06w)
+
 ### 지금까지 돌린 양
 
 무인 배치가 실제로 손댄 영상 59편 기준입니다(유튜브 45, 치지직 14). 걸어 뒀다가 시작하기 전에 멈춘 11편은 뺐습니다.
