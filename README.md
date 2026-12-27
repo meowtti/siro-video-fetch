@@ -186,7 +186,7 @@ claude mcp add -e "SIRO_OUTPUT_DIR=C:\영상" -s user siro-video-fetch node "C:\
 
 ## 왜 이름이 시로인가요
 
-[시로](https://www.youtube.com/@siro_lab)는 유튜브와 치지직에서 방송하는 AI 여우 버튜버입니다. 방송 분석은 원작자에게 허락받았고, 도구 이름은 거기서 따왔습니다. 팬이 만든 것이고 수익은 없습니다. 만든 사람은 비전공자이고, 코드는 Claude가 썼습니다.
+[시로](https://www.youtube.com/@siro_lab)는 유튜브와 치지직에서 방송하는 AI 여우 버튜버입니다. 방송 분석은 원작자에게 허락받았고, 도구 이름은 거기서 따왔습니다. 팬이 만든 것이고 수익은 없습니다. 만든 사람은 퇴근하고 Claude Code로 이것저것 만드는 직장인이고, 코드는 Claude가 썼습니다.
 
 코워크 때부터의 이야기는 [놀이터 첫 글](https://meowtti.github.io/posts/start/)에 있습니다.
 
