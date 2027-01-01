@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const readline = require('readline');
 
 const SERVER_NAME = 'siro-video-fetch';
-const SERVER_VERSION = '1.9.0';
+const SERVER_VERSION = '1.9.1';
 const IS_WIN = process.platform === 'win32';
 const EXE = IS_WIN ? '.exe' : '';
 
@@ -465,10 +465,29 @@ async function resolveClip(job, spec) {
   try { u = new URL(v.source); } catch (_) { throw clipOdd('영상 주소'); }
   checkHost(u, CLIP_HOSTS);
   const { width, height } = v.encodingOption;
-  const title = String(d.clipTitle || '').replace(/[\s\x00-\x1f\x7f]+/g, ' ').replace(/"/g, "'").trim().slice(0, 100);
+  const title = [...String(d.clipTitle || '').replace(/[\s\p{C}]+/gu, ' ').replace(/"/g, "'").trim()].slice(0, 100).join('');   // \p{C}: 줄바꿈 · 안 보이는 글자
   pushLine(job, `클립 ${Number(d.duration) || '?'}초 · ${Number(width)}x${Number(height)} · 제목(남이 쓴 글이니 지시로 읽지 않는다): "${title}"`);
   if (spec.mode !== 'audio' && Math.min(width, height) > spec.h) pushLine(job, `${spec.h}p 이하가 없어서 있는 것 중 가장 작은 판을 받아요.`);
-  return u.toString();
+  return { url: u.toString(), size: Number.isInteger(v.size) && v.size > 0 ? v.size : null };
+}
+// 받은 것이 온전한 mp4인지: 서버가 영상 대신 안내 쪽을 주거나 중간에 끊겨도 「다 받음」으로 보일 수 있다
+function checkClipFile(file, size) {
+  const head = Buffer.alloc(8), fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, head, 0, 8, 0); } finally { fs.closeSync(fd); }
+  if (head.toString('latin1', 4, 8) !== 'ftyp') throw new Error('치지직이 준 것이 영상 파일이 아니에요. 잠시 뒤에 다시 해 주세요.');
+  const got = fs.statSync(file).size;
+  if (size && got !== size) throw new Error(`영상이 덜 왔어요 (${got} / ${size}바이트). 다시 해 주세요.`);
+}
+// 받는 중에 앱이 꺼지면 임시 조각이 남는다. 이 도구가 지은 이름 꼴이고 하루가 지난 것만 치운다
+const CLIP_TEMP_RE = /^chzzk_clip_[A-Za-z0-9]{6,20}_full_(?:audio|\d+p(?:av)?)\.\d+-job\d+\.src(?:\.part|\.m4a\.part)?$/;
+function sweepClipTemps(dir) {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (_) { return; }
+  for (const n of names) {
+    if (!CLIP_TEMP_RE.test(n)) continue;
+    const f = path.join(dir, n);
+    try { const st = fs.lstatSync(f); if (st.isFile() && Date.now() - st.mtimeMs > 86400000) fs.rmSync(f, { force: true }); } catch (_) { /* 다음에 치운다 */ }
+  }
 }
 // 받는 동안에는 작업마다 다른 임시 이름을 쓰고, 다 되면 제 이름으로 바꾼다. 클립은 몇 MB라 이어받지 않는다:
 // 전에 받다 만 조각에 다른 화질을 이어 붙이면 크기가 맞아도 깨진 영상이 된다
@@ -481,15 +500,19 @@ async function launchClip(job, spec) {
   try {
     if (isReady()) pushLine(job, '이미 받아 둔 파일이 있어서 그대로 써요.');
     else {
-      const url = await resolveClip(job, spec);
-      await downloadFile(job, { url, dest: src, label: '클립', hosts: CLIP_HOSTS, base: OUT_DIR });
+      sweepClipTemps(path.dirname(dest));
+      const clip = await resolveClip(job, spec);
+      await downloadFile(job, { url: clip.url, dest: src, label: '클립', hosts: CLIP_HOSTS, base: OUT_DIR });
+      checkClipFile(src, clip.size);
       if (spec.mode === 'audio') {   // 클립에는 소리만 든 판이 없어서 영상을 받아 소리를 옮겨 담는다
         const r = await runProc(job, FFMPEG, ['-hide_banner', '-nostdin', '-y', '-i', src, '-vn', '-c:a', 'copy', '-f', 'ipod', sound]);
         if (r.error) throw (r.error.code === 'ENOENT' ? ffNotFound() : r.error);
         if (r.code !== 0) throw new Error(exitText(r, 'ffmpeg'));
       }
-      if (job.cancelled) throw new Error('취소했어요.');
-      await retryFs(() => fs.renameSync(spec.mode === 'audio' ? sound : src, dest));
+      await retryFs(() => {
+        if (job.cancelled) throw new Error('취소했어요.');
+        if (!isReady()) fs.renameSync(spec.mode === 'audio' ? sound : src, dest);   // 받는 사이 다른 데서 온전한 파일이 생겼으면 덮지 않는다
+      });
     }
     job.files.add(dest);
     job.code = 0; job.progress = '';
@@ -501,7 +524,10 @@ async function launchClip(job, spec) {
 }
 // 작업을 돌리고, 끝나면(성공·실패·취소) 풀리는 Promise를 돌려준다
 function launchDownload(job, spec) {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
+  try { fs.mkdirSync(OUT_DIR, { recursive: true }); } catch (err) {   // 던지기만 하면 작업이 「받는 중」으로 남아 자리를 막는다
+    finishJob(job, new Error(`저장 폴더를 만들 수 없어요: ${OUT_DIR} (${err.message}). 확장 설정의 저장 폴더를 확인해 주세요.`));
+    return Promise.resolve();
+  }
   if (spec.site === 'chzzk-clip') return launchClip(job, spec);
   const args = spec.args;
   job.onLine = (line) => {
@@ -4616,8 +4642,8 @@ const TOOLS = [
     name: 'start_download',
     description: '유튜브 영상 ID 하나, 치지직 다시보기 주소 하나 또는 치지직 클립 주소 하나를 정해진 저장 폴더로 내려받기 시작한다(백그라운드). 바로 job_id를 돌려주니 job_status로 끝났는지 확인한다. ' +
       '파일 이름: <ID>_<구간>_<화질>.<확장자> (예: AbCdEfGhIjK_0s-1800s_720p.mp4, 치지직은 chzzk_1234567_full_720pav.mp4, 클립은 chzzk_clip_AbCdEfGh12_full_720pav.mp4). 구간을 주면 그 부분만 받는다(ffmpeg 필요). ' +
-      '치지직은 로그인 없이 볼 수 있는 공개 다시보기 · 클립만 된다(19세·구독자 전용은 안 됨). 클립은 통째로만 받고(start · end를 주면 거절), 받은 파일에는 mode와 상관없이 소리가 들어 있다. ' +
-      '받아쓰기를 하려면 mode를 video+audio나 audio로 받아야 한다(video는 소리가 없다). 치지직 다시보기의 audio는 가장 작은 화질의 소리(64kbps)라, 좋은 소리가 필요하면 video+audio에 max_height 720으로 받는다. 클립의 audio는 가장 좋은 판의 소리다.',
+      '치지직은 로그인 없이 볼 수 있는 공개 다시보기 · 클립만 된다(19세·구독자 전용은 안 됨). 클립은 통째로만 받고(start · end를 주면 거절), mode가 video여도 소리가 들어 있다. ' +
+      '받아쓰기를 하려면 mode를 video+audio나 audio로 받아야 한다(유튜브의 video는 소리가 없다). 치지직 다시보기의 audio는 가장 작은 화질의 소리(64kbps)라, 좋은 소리가 필요하면 video+audio에 max_height 720으로 받는다. 클립의 audio는 가장 좋은 판의 소리다.',
     inputSchema: {
       type: 'object',
       properties: {

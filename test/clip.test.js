@@ -15,10 +15,11 @@ const childProcess = require('node:child_process');
 const realSpawn = childProcess.spawn;
 let ffCalls = [];
 let ffFail = false;
+let ffSlow = false;
 childProcess.spawn = function (cmd, args, opts) {
   if (cmd !== 'ffmpeg') return realSpawn.apply(this, arguments);
   ffCalls.push(args);
-  const code = `const fs=require('fs');fs.copyFileSync(process.argv[1],process.argv[2]);process.exitCode=${ffFail ? 1 : 0}`;
+  const code = ffSlow ? 'setTimeout(()=>{},60000)' : `const fs=require('fs');fs.copyFileSync(process.argv[1],process.argv[2]);process.exitCode=${ffFail ? 1 : 0}`;
   return realSpawn.call(this, process.execPath, ['-e', code, args[args.indexOf('-i') + 1], args[args.length - 1]], opts);
 };
 const test = require('node:test');
@@ -29,6 +30,7 @@ const UID = 'AbCdEfGh12';
 const TAG = `chzzk_clip_${UID}`;
 const PAGE = `https://chzzk.naver.com/clips/${UID}`;
 const MP4 = 'https://b01-kr-naver-vod.pstatic.net/x/720.mp4';
+const MOVIE = '\0\0\0\x18ftypMOVIE';   // mp4는 앞머리에 ftyp가 있다
 const realRequest = https.request;
 let asked = [];
 let routes = {};
@@ -54,15 +56,16 @@ test.after(() => { https.request = realRequest; fs.rmSync(OUT, { recursive: true
 
 const video = (w, h, source, size) => ({ source, size, encodingOption: { width: w, height: h } });
 function setRoutes(o = {}) {
-  const { detail, videos, mp4 = 'MOVIE', mp4Headers, detailStatus } = o;
+  const { detail, videos, mp4 = MOVIE, mp4Headers, detailStatus } = o;
   const playable = 'playable' in o ? o.playable : true;
   asked = [];
   routes = {
     'https://api.chzzk.naver.com/': { status: detailStatus, body: { code: 200, content: Object.assign({ clipUID: UID, videoId: '0123456789ABCDEF0123456789ABCDEF0123', clipTitle: '시험 클립', duration: 30, adult: false, blindType: null }, detail) } },
-    'https://api-videohub.naver.com/': { body: { card: { content: { vod: { playable, playback: { videos: { list: videos || [video(1280, 720, MP4, 5)] } } } } } } },
+    'https://api-videohub.naver.com/': { body: { card: { content: { vod: { playable, playback: { videos: { list: videos || [video(1280, 720, MP4, MOVIE.length)] } } } } } } },
     'https://b01-kr-naver-vod.pstatic.net/': { body: mp4, headers: mp4Headers },
   };
 }
+async function until(ok) { for (let i = 0; i < 1000 && !ok(); i++) await new Promise(r => setTimeout(r, 10)); }
 async function settle(j) {
   for (let i = 0; i < 500 && j.state === 'running'; i++) await new Promise(r => setTimeout(r, 10));
   await new Promise(r => setTimeout(r, 50));
@@ -72,6 +75,7 @@ async function run(args) {
   return settle(s.startDownload(args));
 }
 const clear = () => { for (const n of fs.readdirSync(OUT)) fs.rmSync(path.join(OUT, n), { recursive: true, force: true }); };
+test.beforeEach(clear);
 
 test('클립 주소 꼴들은 chzzk_clip_<클립 ID>로 모인다 (대소문자는 그대로)', () => {
   for (const u of [PAGE, `http://chzzk.naver.com/clips/${UID}/`, `chzzk.naver.com/clips/${UID}`, `https://m.chzzk.naver.com/clips/${UID}`,
@@ -113,16 +117,18 @@ test('받은 클립은 출처가 보이는 이름으로 저장 폴더에 들어�
   const j = await run({ video_id: PAGE, mode: 'video+audio' });
   assert.strictEqual(j.state, 'done', j.error);
   assert.deepStrictEqual(fs.readdirSync(OUT), [`${TAG}_full_720pav.mp4`]);
-  assert.strictEqual(fs.readFileSync(path.join(OUT, `${TAG}_full_720pav.mp4`), 'utf8'), 'MOVIE');
+  assert.strictEqual(fs.readFileSync(path.join(OUT, `${TAG}_full_720pav.mp4`), 'utf8'), MOVIE);
   assert.deepStrictEqual([...j.files], [path.join(OUT, `${TAG}_full_720pav.mp4`)]);
   assert.ok(asked[0].endsWith(`/service/v1/clips/${UID}/detail`), asked[0]);
+  clear();
 });
 
 test('이미 받은 클립은 덮지 않고 그대로 쓴다', async () => {
-  setRoutes({ mp4: 'OTHER' });
+  fs.writeFileSync(path.join(OUT, `${TAG}_full_720pav.mp4`), 'MINE');
+  setRoutes();
   const j = await run({ video_id: PAGE, mode: 'video+audio' });
   assert.strictEqual(j.state, 'done', j.error);
-  assert.strictEqual(fs.readFileSync(path.join(OUT, `${TAG}_full_720pav.mp4`), 'utf8'), 'MOVIE');
+  assert.strictEqual(fs.readFileSync(path.join(OUT, `${TAG}_full_720pav.mp4`), 'utf8'), 'MINE');
   assert.strictEqual(asked.length, 0);
   clear();
 });
@@ -184,7 +190,7 @@ test('같은 클립을 겹쳐 받지 않는다', async () => {
 
 test('소리만: 가장 좋은 판에서 소리를 옮겨 담고 중간 파일을 안 남긴다', async () => {
   const SMALL = 'https://b01-kr-naver-vod.pstatic.net/x/480.mp4';
-  setRoutes({ videos: [video(854, 480, SMALL, 5), video(1280, 720, MP4, 5)] });
+  setRoutes({ videos: [video(854, 480, SMALL, MOVIE.length), video(1280, 720, MP4, MOVIE.length)] });
   ffCalls = [];
   const j = await run({ video_id: PAGE, mode: 'audio', max_height: 360 });
   assert.strictEqual(j.state, 'done', j.error);
@@ -210,7 +216,7 @@ test('전에 받다 만 조각을 이어 붙이지 않는다 (다른 화질이 �
     setRoutes();
     const j = await run({ video_id: PAGE, mode });
     assert.strictEqual(j.state, 'done', j.error);
-    assert.strictEqual(fs.readFileSync(path.join(OUT, name), 'utf8'), 'MOVIE');
+    assert.strictEqual(fs.readFileSync(path.join(OUT, name), 'utf8'), MOVIE);
     clear();
   }
 });
@@ -230,11 +236,11 @@ test('받는 중에 취소하면 취소로 끝나고 아무것도 안 남긴다'
 test('덜 받았으면 완료라고 하지 않는다', async () => {
   setRoutes({ mp4Headers: { 'content-length': '999' } });
   const j = s.startDownload({ video_id: PAGE });
-  await new Promise(r => setTimeout(r, 300));
+  await until(() => j.lines.some(l => /받다가/.test(l)));
   assert.ok(j.lines.some(l => /받다가 끊겼어요/.test(l)), j.lines.join('|'));
   assert.ok(!fs.existsSync(path.join(OUT, `${TAG}_full_720p.mp4`)));
   await s.callTool('cancel_job', { job_id: j.id });
-  await new Promise(r => setTimeout(r, 3500));   // 다시 받기를 기다리는 동안 취소해도 정리된다
+  await until(() => !fs.readdirSync(OUT).length);   // 다시 받기를 기다리는 동안 취소해도 정리된다
   assert.deepStrictEqual(fs.readdirSync(OUT), []);
 });
 
@@ -243,7 +249,7 @@ test('빈 파일은 이미 받은 것으로 치지 않는다', async () => {
   setRoutes();
   const j = await run({ video_id: PAGE });
   assert.strictEqual(j.state, 'done', j.error);
-  assert.strictEqual(fs.readFileSync(path.join(OUT, `${TAG}_full_720p.mp4`), 'utf8'), 'MOVIE');
+  assert.strictEqual(fs.readFileSync(path.join(OUT, `${TAG}_full_720p.mp4`), 'utf8'), MOVIE);
   clear();
 });
 
@@ -289,4 +295,68 @@ test('허용 안 된 주소는 다시 해 보지 않는다', () => {
   for (const u of ['http://github.com/a', 'https://evil.example/a']) {
     assert.throws(() => s.checkHost(new URL(u)), e => e.fatal === true, u);
   }
+});
+
+test('영상이 아닌 것 · 빈 것 · 모자란 것은 완료라고 하지 않고 안 남긴다', async () => {
+  for (const o of [{ mp4: '<html>점검 중</html>' }, { mp4: '' }, { mp4: MOVIE, mp4Headers: { 'content-length': undefined }, videos: [video(1280, 720, MP4, 5000)] }]) {
+    setRoutes(Object.assign({ videos: [video(1280, 720, MP4)] }, o));
+    const j = await run({ video_id: PAGE });
+    assert.strictEqual(j.state, 'failed', JSON.stringify(o));
+    assert.match(j.error, /영상 파일이 아니|덜 왔어요/);
+    assert.deepStrictEqual(fs.readdirSync(OUT), []);
+  }
+});
+
+test('소리를 옮기는 중에 취소해도 취소로 끝나고 안 남긴다', async () => {
+  setRoutes(); ffSlow = true; ffCalls = [];
+  try {
+    const j = s.startDownload({ video_id: PAGE, mode: 'audio' });
+    await until(() => ffCalls.length && j.proc);
+    await s.callTool('cancel_job', { job_id: j.id });
+    await until(() => !fs.readdirSync(OUT).length);
+    assert.strictEqual(j.state, 'cancelled');
+    assert.deepStrictEqual(fs.readdirSync(OUT), []);
+  } finally { ffSlow = false; }
+});
+
+test('받는 사이 온전한 파일이 생겼으면 덮지 않는다', async () => {
+  setRoutes(); ffCalls = [];
+  const dest = path.join(OUT, `${TAG}_full_720p.mp4`);
+  const j = s.startDownload({ video_id: PAGE });
+  fs.writeFileSync(dest, 'MINE');
+  await settle(j);
+  assert.strictEqual(j.state, 'done', j.error);
+  assert.strictEqual(fs.readFileSync(dest, 'utf8'), 'MINE');
+  clear();
+});
+
+test('앱이 꺼져 남은 하루 지난 임시 조각만 치운다', async () => {
+  const old = new Date(Date.now() - 2 * 86400000);
+  const put = (n, t) => { fs.writeFileSync(path.join(OUT, n), 'x'); if (t) fs.utimesSync(path.join(OUT, n), t, t); };
+  const stale = ['chzzk_clip_ZzZzZz_full_720p.12-job1.src.part', 'chzzk_clip_ZzZzZz_full_audio.12-job3.src.m4a.part', 'chzzk_clip_ZzZzZz_full_audio.12-job3.src'];
+  const keep = ['chzzk_clip_ZzZzZz_full_720p.mp4', 'chzzk_1234567_full_720p.mp4.part', 'memo.src', 'my.12-job1.src.part'];
+  stale.forEach(n => put(n, old)); keep.forEach(n => put(n, old)); put('chzzk_clip_YyYyYy_full_720p.13-job1.src.part');
+  setRoutes();
+  await run({ video_id: PAGE });
+  assert.deepStrictEqual(fs.readdirSync(OUT).sort(), [...keep, 'chzzk_clip_YyYyYy_full_720p.13-job1.src.part', `${TAG}_full_720p.mp4`].sort());
+  clear();
+});
+
+test('제목의 안 보이는 글자를 지우고 이모지를 반으로 자르지 않는다', async () => {
+  setRoutes({ detail: { clipTitle: `a\u202E\u200Bb${'가'.repeat(96)}🦊🦊🦊` } });
+  const j = await run({ video_id: PAGE });
+  const line = j.lines.find(l => l.includes('제목'));
+  assert.ok(line && !/\p{Cf}|\p{Cs}/u.test(line), line);
+  clear();
+});
+
+test('저장 폴더를 못 만들면 작업이 실패로 끝난다 (받는 중으로 남아 자리를 막지 않는다)', () => {
+  const file = path.join(OUT, 'notdir'); fs.writeFileSync(file, 'x');
+  const code = `const s=require(process.argv[1]);(async()=>{for(let i=0;i<4;i++)for(const id of ['chzzk_1234567','${TAG}']){let j;try{j=s.startDownload({video_id:id})}catch(e){console.log('throw '+e.message);continue}
+    await new Promise(r=>setTimeout(r,20));console.log(j.state+' '+j.error)}})()`;
+  const out = childProcess.execFileSync(process.execPath, ['-e', code, path.join(__dirname, '..', 'server', 'index.js')],
+    { env: { ...process.env, SIRO_OUTPUT_DIR: path.join(file, 'sub') }, encoding: 'utf8' }).trim().split('\n');
+  assert.strictEqual(out.length, 8);
+  for (const l of out) assert.match(l, /^failed .*저장 폴더를 만들 수 없어요/);
+  clear();
 });

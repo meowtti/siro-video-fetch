@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "siro-video-fetch",
   "display_name": "시로 영상 도구",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Claude에게 영상을 보고 듣게 해 주는 도구. 유튜브 영상과 치지직 공개 다시보기 · 클립을 받고, 장면을 사진으로 뽑고, 말을 받아쓰고, 화면 글자를 읽습니다.",
   "long_description": "Claude는 영상 파일을 그대로 보지 못합니다. 이 도구가 내 컴퓨터에서 영상을 사진과 글로 바꿔 건네줍니다.\n\n- 하는 일: 영상 받기(yt-dlp), 장면 뽑기와 필요한 자리만 자르기(ffmpeg), 받아쓰기(whisper.cpp), 화면 글자 읽기(RapidOCR, Windows 내장 OCR), 여러 편을 이어서 돌리는 무인 배치\n- 하지 않는 일: 정해진 프로그램만 셸을 거치지 않고 부릅니다. 결과 파일은 저장 폴더와 도구 폴더에만 씁니다(yt-dlp가 사용자 폴더에 작은 캐시를 남길 수 있습니다). 받은 영상을 알아서 지우지 않습니다.\n- 치지직 클립을 받을 때 묻는 곳: api.chzzk.naver.com(클립 정보), api-videohub.naver.com(영상 주소), 이름이 -naver-vod.pstatic.net으로 끝나는 서버(영상 파일). 로그인 정보는 쓰지 않으며, 19세나 구독자 전용 클립은 받지 않습니다.\n- 필요한 것: Windows 10 1803 이상, yt-dlp와 ffmpeg(winget install yt-dlp.yt-dlp), Microsoft Visual C++ 재배포 패키지(x64). 받아쓰기는 setup_whisper, 화면 글자 읽기는 setup_ocr로 처음 한 번 설치합니다.",
   "author": {
